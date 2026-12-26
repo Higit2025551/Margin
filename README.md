@@ -35,6 +35,9 @@ and its editing functionality.
 - **Focused Study Editor:** Keeps a bold, larger Title input above an expanded Details `<textarea>` with a fixed layout so adding more notes never shrinks your writing space.
 - **Automatic Timestamp Linking:** Captures the current playback position (`MM:SS`) and generates direct `&t=Xs` jump links for each saved note.
 - **Particle Scatter Feedback:** Triggers a 20-particle burst animation from the **Add Note** button when saving a note.
+- **Per-Video Persistence:** Notes are automatically saved per YouTube video ID (`watch`, `shorts`, and `live`) using `chrome.storage.local` and update seamlessly across YouTube's in-app navigation (`yt-navigate-finish`).
+- **In-Page Timestamp Seeking:** Clicking a saved note's timestamp badge jumps directly to that second in the active player without opening a new tab (middle-click/right-click still opens the full `&t=Xs` link).
+- **Live Timestamp Sync & Pause on Type:** The badge updates live every 500ms while the panel is open, locks (`🔒`) the moment you focus an input field, offers a manual re-sync button (`↻`), and includes a persistent **Pause on type** toggle (`chrome.storage.sync`) that pauses playback while typing and resumes on save.
 
 ### Saved Notes Bottom Sheet & Edit Modal
 - **Slide-Up Shutter Sheet:** Saved notes stay tucked behind an **All Notes (X)** bottom trigger button and glide up over the editor with a grab-handle bar and dismiss button (`▼`).
@@ -85,7 +88,7 @@ READINGFILTERYT/
 - **Chrome Extensions Manifest V3**
 - **Vanilla JavaScript (ES6+)**
 - **HTML5 & CSS3** (Custom properties, CSS Grid accordion transitions, Keyframe animations)
-- **Chrome Storage Sync API** (`chrome.storage.sync`)
+- **Chrome Storage API** (`chrome.storage.sync` & `chrome.storage.local`)
 - **Typography:** Plus Jakarta Sans (Google Fonts)
 
 ---

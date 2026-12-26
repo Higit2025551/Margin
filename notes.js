@@ -1,30 +1,233 @@
-// =========================================================
 // SMART TIMESTAMP NOTES PANEL WITH M3 BOTTOM SHEET SLIDER
-// =========================================================
 
+// Holds the notes for the currently open YouTube video
 let videoNotes = [];
 
+// Tracks which YT video ID is currently loaded in memory
+let currentVideoId = null;
+
+// ------------------------------------------
+// LIVE TIMESTAMP SYNC & PAUSE-ON-TYPE STATE
+// ------------------------------------------
+
+// Holds the active setInterval ID while the notes panel is open
+let timestampIntervalId = null;
+
+// Stores the locked second (number) once the user starts typing a note
+let lockedTimestampSeconds = null;
+
+// User preference for auto-pausing YT when focusing an input field
+let pauseOnTypeEnabled = true;
+
+// Tracks whether the extension paused the video so we never unpause manual pauses
+let didAutoPause = false;
+
+// Load saved Pause-on-Type preference from chrome.storage.sync on startup
+chrome.storage.sync.get(["pauseOnTypeEnabled"], (result) => {
+  if (typeof result.pauseOnTypeEnabled === "boolean") {
+    pauseOnTypeEnabled = result.pauseOnTypeEnabled;
+    updatePauseOnTypeButtonUI();
+  }
+});
+
+// Update the visual state of the pause-on-type toggle chip inside the panel
+function updatePauseOnTypeButtonUI() {
+  const btn = document.getElementById("pauseOnTypeToggleBtn");
+  if (!btn) return;
+
+  if (pauseOnTypeEnabled) {
+    btn.innerText = "⏸ Pause on type";
+    btn.style.background = "var(--md-sys-color-primary-container)";
+    btn.style.color = "var(--md-sys-color-primary)";
+    btn.title = "Video auto-pauses when typing a note (click to disable)";
+  } else {
+    btn.innerText = "▶ Keep playing";
+    btn.style.background = "var(--md-sys-color-surface-container-high)";
+    btn.style.color = "var(--md-sys-color-on-surface-variant)";
+    btn.title = "Video keeps playing when typing a note (click to enable)";
+  }
+}
+
+// Starts live 500ms syncing of the timestamp badge while the panel is open
+function startLiveTimestampSync() {
+  stopLiveTimestampSync(); // Prevent duplicate intervals
+  updateTimestampTag();
+
+  timestampIntervalId = setInterval(() => {
+    // Only update live when the user hasnt locked a timestamp by typing
+    if (lockedTimestampSeconds === null) {
+      updateTimestampTag();
+    }
+  }, 500);
+}
+
+// Stops the live timestamp interval when the panel closes
+function stopLiveTimestampSync() {
+  if (timestampIntervalId !== null) {
+    clearInterval(timestampIntervalId);
+    timestampIntervalId = null;
+  }
+}
+
+// Runs whenever the user clicks into the Title or Details input
+function handleEditorFocus() {
+  const video = document.querySelector("video");
+  if (!video) return;
+
+  // 1. Lock the timestamp on the exact second the user began typing
+  if (lockedTimestampSeconds === null) {
+    lockedTimestampSeconds = Math.floor(video.currentTime);
+    updateTimestampTag();
+  }
+
+  // 2. Auto-pause only if the preference is ON and the video is currently playing
+  if (pauseOnTypeEnabled && !video.paused) {
+    video.pause();
+    didAutoPause = true;
+  }
+}
+
+// Converts raw seconds (eg. 125) into MM:SS format (eg. 2:05)
 function formatTime(seconds) {
-  const m = Math.floor(seconds / 60).toString().padStart(2, '0');
-  const s = Math.floor(seconds % 60).toString().padStart(2, '0');
+  const m = Math.floor(seconds / 60)
+    .toString()
+    .padStart(2, "0");
+  const s = Math.floor(seconds % 60)
+    .toString()
+    .padStart(2, "0");
   return `${m}:${s}`;
 }
 
-// =========================================================
-// MATERIAL 3 COMPLIANT SQUARE NOTE EDITING MODAL
-// =========================================================
+// =================================
+// IN-PAGE TIMESTAMP SEEKING HELPERS
+// ================================
 
-// Inject Modal Keyframe Animations and Styles
+// Fallback parser: converts "MM:SS" or "HH:MM:SS" back into raw seconds.
+// Useful for any older saved notes that dont have a numeric `note.seconds` fileld.
+function parseTimeToSeconds(timeStr) {
+  if (!timeStr || typeof timeStr !== "string") return 0;
+
+  const parts = timeStr.split(":").map(Number);
+  // Return 0 safely if any part is not a valid number
+  if (parts.some((n) => Number.isNaN(n))) return 0;
+
+  if (parts.length === 2) return parts[0] * 60 + parts[1];
+  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];
+
+  return 0;
+}
+
+// Jumps to active YouTube video directly to the clicked note's timestamp
+function seekToNoteTimeStamp(noteIndex) {
+  const note = videoNotes[noteIndex];
+  if (!note) return;
+
+  const video = document.querySelector("video");
+  if (!video) return;
+
+  // Use the numeric seconds saved in Upgrade 1 when available;
+  // Otherwise parse the formatted "MM:SS" string as a fallback
+  const targetSeconds =
+    typeof note.seconds === "number" && Number.isFinite(note.seconds)
+      ? note.seconds
+      : parseTimeToSeconds(note.time);
+
+  // Clamp to 0 or higher so invalid negative values never crash playback
+  video.currentTime = Math.max(0, targetSeconds);
+
+  // Resume playback if paused (safely catch browser autoplay rejections)
+  const playPromise = video.play();
+  if (playPromise && typeof playPromise.catch === "function") {
+    playPromise.catch(() => {});
+  }
+
+  // Keep the editor's live timestamp badge synced to the new position
+  updateTimestampTag();
+}
+
+// PER VIDEO PERSISTENCE HELPERS (chrome.storage.local)
+
+// Extracts the unique ID from Watch, Shorts, or Live YT URLs
+function getCurrentVideoId() {
+  const urlParams = new URLSearchParams(window.location.search);
+  const watchId = urlParams.get("v");
+  if (watchId) return watchId;
+
+  // Handle YT Shorts URLs: /shorts/VIDEO_ID
+  const shortsMatch = window.location.pathname.match(/^\/shorts\/([^/?#]+)/);
+  if (shortsMatch) return shortsMatch[1];
+
+  // Handle YT Live URLs: /live/VIDEO_ID
+  const liveMatch = window.location.pathname.match(/^\/live\/([^/?#]+)/);
+  if (liveMatch) return liveMatch[1];
+
+  // Return null on pages without a specific video (homefeed, search, etc)
+  return null;
+}
+
+// Builds a namespaced storage key so notes dont collide with other data
+function getStorageKey(videoId) {
+  return `notes_${videoId}`;
+}
+
+// Saves the current videoNotes array to chrome.storage.local
+function saveNotesForCurrentVideo() {
+  const videoId = currentVideoId || getCurrentVideoId();
+  if (!videoId) return; // Do nothing if not on a video page
+
+  const storageKey = getStorageKey(videoId);
+
+  // If the user deleted every note for this video, clean up the empty key
+  if (videoNotes.length === 0) {
+    chrome.storage.local.remove(storageKey);
+    return;
+  }
+
+  chrome.storage.local.set({ [storageKey]: videoNotes });
+}
+
+// Loads saved notes for the active video ID and updates the panel UI
+function loadNotesForCurrentVideo() {
+  const requestedId = getCurrentVideoId();
+  currentVideoId = requestedId;
+
+  // Clear the list if we navigated to a non-video page (eg. home)
+  if (!requestedId) {
+    videoNotes = [];
+    renderNotesList();
+    updateTimestampTag();
+    return;
+  }
+
+  const storageKey = getStorageKey(requestedId);
+
+  chrome.storage.local.get([storageKey], (result) => {
+    // Guard against stale async callbacks if the user switched the video quickly
+    if (requestedId !== currentVideoId) return;
+
+    const saved = result[storageKey];
+    videoNotes = Array.isArray(saved) ? saved : [];
+
+    renderNotesList();
+    updateTimestampTag();
+  });
+}
+
+// =======================================
+// M3 COMPLIANT SQUARE NOTE EDITING MODAL
+// =======================================
+
+// Inject Modal KeyFrame Animations and styles
 function injectEditModalStyles() {
-  if (document.getElementById('m3-edit-modal-styles')) return;
+  if (document.getElementById("m3-edit-modal-styles")) return;
 
-  const styleTag = document.createElement('style');
-  styleTag.id = 'm3-edit-modal-styles';
+  const styleTag = document.createElement("style");
+  styleTag.id = "m3-edit-modal-styles";
   styleTag.innerHTML = `
     /* M3 Scrim Fade Motion */
     @keyframes m3ScrimIn {
-      from { opacity: 0; }
-      to { opacity: 1; }
+      from {opacity: 0; }
+      to { opacity: 1; }  
     }
 
     @keyframes m3ScrimOut {
@@ -126,10 +329,10 @@ function openEditNoteModal(noteIndex) {
   const note = videoNotes[noteIndex];
   if (!note) return;
 
-  // Create Scrim Backdrop
-  const scrim = document.createElement('div');
-  scrim.id = 'm3EditScrim';
-  scrim.className = 'm3-scrim-in';
+  // create Scrim Backdrop
+  const scrim = document.createElement("div");
+  scrim.id = "m3EditScrim";
+  scrim.className = "m3-scrim-in";
   scrim.style.cssText = `
     position: fixed;
     top: 0;
@@ -145,9 +348,9 @@ function openEditNoteModal(noteIndex) {
   `;
 
   // Create Square Modal Card (320px x 320px, 28px corners per M3 standards)
-  const modal = document.createElement('div');
-  modal.id = 'm3EditModalCard';
-  modal.className = 'm3-modal-in';
+  const modal = document.createElement("div");
+  modal.id = "m3EditModalCard";
+  modal.className = "m3-modal-in";
   modal.style.cssText = `
     width: 320px;
     height: 320px;
@@ -174,7 +377,7 @@ function openEditNoteModal(noteIndex) {
         </span>
       </div>
 
-      <input type="text" id="m3EditTitleInput" class="m3-edit-input-title" value="${note.title.replace(/"/g, '&quot;')}" placeholder="Title">
+      <input type="text" id="m3EditTitleInput" class="m3-edit-input-title" value="${note.title.replace(/"/g, "&quot;")}" placeholder="Title">
       <textarea id="m3EditBodyInput" class="m3-edit-input-body" placeholder="Enter details...">${note.text}</textarea>
     </div>
 
@@ -187,31 +390,35 @@ function openEditNoteModal(noteIndex) {
   scrim.appendChild(modal);
   document.body.appendChild(scrim);
 
-  // Focus body textarea
-  const bodyInput = document.getElementById('m3EditBodyInput');
+  // Focus body textareas
+  const bodyInput = document.getElementById("m3EditBodyInput");
   bodyInput.focus();
 
-  // Dismiss with M3 Motion Curve
+  // Dismiss with m3 Motion Curve
   function closeModal() {
-    scrim.classList.remove('m3-scrim-in');
-    scrim.classList.add('m3-scrim-out');
-    
-    modal.classList.remove('m3-modal-in');
-    modal.classList.add('m3-modal-out');
+    scrim.classList.remove("m3-scrim-in");
+    scrim.classList.add("m3-scrim-out");
+
+    modal.classList.remove("m3-modal-in");
+    modal.classList.add("m3-modal-out");
+
+    // Clean up Escape key listener so listeners dont pile up
+    document.removeEventListener("keydown", handleKeydown);
 
     setTimeout(() => {
       scrim.remove();
     }, 200);
   }
 
-  // Save changes
+  // Save changes and persist them to chrome.storage.local
   function saveModal() {
-    const newTitle = document.getElementById('m3EditTitleInput').value.trim();
-    const newBody = document.getElementById('m3EditBodyInput').value.trim();
+    const newTitle = document.getElementById("m3EditTitleInput").value.trim();
+    const newBody = document.getElementById("m3EditBodyInput").value.trim();
 
     if (newBody) {
-      videoNotes[noteIndex].title = newTitle || 'Untitled Note';
+      videoNotes[noteIndex].title = newTitle || "Untitled Note";
       videoNotes[noteIndex].text = newBody;
+      saveNotesForCurrentVideo(); // Persist the edited note
       renderNotesList();
     }
 
@@ -219,7 +426,7 @@ function openEditNoteModal(noteIndex) {
   }
 
   // Event Listeners
-  document.getElementById('m3SaveEditBtn').onclick = saveModal;
+  document.getElementById("m3SaveEditBtn").onclick = saveModal;
 
   // Click outside modal on scrim to close
   scrim.onclick = (e) => {
@@ -230,29 +437,29 @@ function openEditNoteModal(noteIndex) {
 
   // Esc key to dismiss
   const handleKeydown = (e) => {
-    if (e.key === 'Escape') {
+    if (e.key === "Escape") {
       closeModal();
-      document.removeEventListener('keydown', handleKeydown);
     }
   };
-  document.addEventListener('keydown', handleKeydown);
+
+  document.addEventListener("keydown", handleKeydown);
 }
 
-// Dynamic context-aware header based on time of day
+// Dynamic Context-aware header based on time of the day
 function getFunHeaderTitle() {
   const hour = new Date().getHours();
-  if (hour >= 5 && hour < 12) return '☕ Morning Scribbles';
-  if (hour >= 12 && hour < 17) return '⚡ Midday Brain Dump';
-  if (hour >= 17 && hour < 22) return '🍿 Evening Checkpoints';
-  return '🌙 Midnight Quest Log';
+  if (hour >= 5 && hour < 12) return "☕ Morning Scribbles";
+  if (hour >= 12 && hour < 17) return "⚡ Midday Brain Dump";
+  if (hour >= 17 && hour < 22) return "🍿 Evening Checkpoints";
+  return "🌙 Midnight Quest Log";
 }
 
 // Inject Google Fonts, M3 Design Tokens, and Bottom Sheet Keyframe Animations
 function injectAnimationStyles() {
-  if (document.getElementById('yt-notes-m3-styles')) return;
+  if (document.getElementById("yt-notes-m3-styles")) return;
 
-  const styleTag = document.createElement('style');
-  styleTag.id = 'yt-notes-m3-styles';
+  const styleTag = document.createElement("style");
+  styleTag.id = "yt-notes-m3-styles";
   styleTag.innerHTML = `
     @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
 
@@ -380,47 +587,47 @@ function injectAnimationStyles() {
     }
 
     /* M3 Accordion Disclosure Pattern */
-.note-card-accordion {
-  display: grid;
-  grid-template-rows: 0fr;
-  transition: grid-template-rows 0.35s cubic-bezier(0.05, 0.7, 0.1, 1);
-  overflow: hidden;
-}
+    .note-card-accordion {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 0.35s cubic-bezier(0.05, 0.7, 0.1, 1);
+      overflow: hidden;
+    }
 
-.note-card-accordion > div {
-  min-height: 0;
-  transition: opacity 0.25s ease, padding 0.35s ease;
-  opacity: 0;
-  padding-top: 0;
-}
+    .note-card-accordion > div {
+      min-height: 0;
+      transition: opacity 0.25s ease, padding 0.35s ease;
+      opacity: 0;
+      padding-top: 0;
+    }
 
-/* Expanded State */
-.note-card.expanded .note-card-accordion {
-  grid-template-rows: 1fr;
-}
+    /* Expanded State */
+    .note-card.expanded .note-card-accordion {
+      grid-template-rows: 1fr;
+    }
 
-.note-card.expanded .note-card-accordion > div {
-  opacity: 1;
-  padding-top: 6px;
-}
+    .note-card.expanded .note-card-accordion > div {
+      opacity: 1;
+      padding-top: 6px;
+    }
 
-/* Interactive Title Button Style */
-.note-title-btn {
-  font-weight: 700;
-  font-size: 13px;
-  color: var(--md-sys-color-on-surface);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  flex: 1;
-  cursor: pointer;
-  user-select: none;
-  transition: color 0.2s ease;
-}
+    /* Interactive Title Button Style */
+    .note-title-btn {
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--md-sys-color-on-surface);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      flex: 1;
+      cursor: pointer;
+      user-select: none;
+      transition: color 0.2s ease;
+    }
 
-.note-title-btn:hover {
-  color: var(--md-sys-color-primary);
-}
+    .note-title-btn:hover {
+      color: var(--md-sys-color-primary);
+    }
   `;
   document.head.appendChild(styleTag);
 }
@@ -428,16 +635,24 @@ function injectAnimationStyles() {
 // Particle Scatter Animation
 function createParticleScatter(button) {
   const particleCount = 20;
-  const colors = ['#e09f3e', '#00e5ff', '#ff4081', '#00e676', '#ffd600', '#ab47bc'];
+  const colors = [
+    "#e09f3e",
+    "#00e5ff",
+    "#ff4081",
+    "#00e676",
+    "#ffd600",
+    "#ab47bc",
+  ];
 
   for (let i = 0; i < particleCount; i++) {
-    const particle = document.createElement('div');
-    particle.className = 'scatter-particle';
+    const particle = document.createElement("div");
+    particle.className = "scatter-particle";
 
     const size = Math.floor(Math.random() * 4) + 5;
     particle.style.width = `${size}px`;
     particle.style.height = `${size}px`;
-    particle.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+    particle.style.backgroundColor =
+      colors[Math.floor(Math.random() * colors.length)];
 
     const posX = Math.floor(Math.random() * 70) + 15;
     const posY = Math.floor(Math.random() * 70) + 15;
@@ -449,8 +664,8 @@ function createParticleScatter(button) {
     const angle = Math.atan2(vectorY, vectorX);
     const distance = Math.floor(Math.random() * 35) + 40;
 
-    particle.style.setProperty('--dx', `${Math.cos(angle) * distance}px`);
-    particle.style.setProperty('--dy', `${Math.sin(angle) * distance}px`);
+    particle.style.setProperty("--dx", `${Math.cos(angle) * distance}px`);
+    particle.style.setProperty("--dy", `${Math.sin(angle) * distance}px`);
 
     button.appendChild(particle);
 
@@ -460,13 +675,13 @@ function createParticleScatter(button) {
 
 // 1. Inject Side Panel UI
 function injectNotesPanel() {
-  if (document.getElementById('yt-side-notes-panel')) return;
+  if (document.getElementById("yt-side-notes-panel")) return;
 
   injectAnimationStyles();
 
-  const panel = document.createElement('div');
-  panel.id = 'yt-side-notes-panel';
-  
+  const panel = document.createElement("div");
+  panel.id = "yt-side-notes-panel";
+
   panel.style.cssText = `
     position: fixed;
     top: 60px;
@@ -498,17 +713,23 @@ function injectNotesPanel() {
 
     <!-- Main Fixed Note Editor Form -->
     <div style="background: var(--md-sys-color-surface-container); padding: 16px; border-radius: 18px; border: 1px solid var(--md-sys-color-surface-container-high); display: flex; flex-direction: column; flex: 1; min-height: 0;">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-        <span style="font-size: 12px; font-weight: 600; color: var(--md-sys-color-on-surface-variant);">Timestamp</span>
-        <span id="currentTimestampTag" style="font-size: 12px; font-weight: 700; background: var(--md-sys-color-primary-container); color: var(--md-sys-color-primary); padding: 3px 10px; border-radius: 100px;">00:00</span>
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 6px;">
+        <button id="pauseOnTypeToggleBtn" type="button" style="border: none; border-radius: 100px; padding: 3px 9px; font-size: 10px; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; cursor: pointer; transition: background 0.2s, color 0.2s;">
+          ⏸ Pause on type
+        </button>
+
+        <div style="display: flex; align-items: center; gap: 5px;">
+          <span id="currentTimestampTag" style="font-size: 12px; font-weight: 700; background: var(--md-sys-color-primary-container); color: var(--md-sys-color-primary); padding: 3px 10px; border-radius: 100px;">00:00</span>
+          <button id="refreshTimestampBtn" type="button" title="Re-sync to current video time" style="background: var(--md-sys-color-surface-container-high); border: none; color: var(--md-sys-color-on-surface-variant); width: 22px; height: 22px; border-radius: 50%; font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; line-height: 1;">↻</button>
+        </div>
       </div>
-      
+
       <!-- Title Input -->
       <input type="text" id="noteTitleInput" class="m3-input-title" placeholder="Title (optional)" style="margin-bottom: 10px;">
-      
+
       <!-- Large Details Area -->
       <textarea id="noteBodyInput" class="m3-input-body" placeholder="Enter details..." style="flex: 1; resize: none; margin-bottom: 12px;"></textarea>
-      
+
       <button id="saveNoteBtn">
         Add Note
       </button>
@@ -525,19 +746,19 @@ function injectNotesPanel() {
 
     <!-- Slide-Up Bottom Sheet Overlay -->
     <div id="notesBottomSheet" style="position: absolute; bottom: 0; left: 0; width: 100%; height: 85%; background: var(--md-sys-color-surface-container-low); border-top: 1px solid var(--md-sys-color-surface-container-high); border-radius: 24px 24px 0 0; z-index: 100; transform: translateY(100%); display: flex; flex-direction: column; padding: 16px; box-sizing: border-box; box-shadow: 0 -8px 24px rgba(0,0,0,0.5);">
-      
+
       <!-- Top Pill Grab Bar & Dismiss Down Button -->
       <div style="display: flex; flex-direction: column; align-items: center; margin-bottom: 12px; position: relative;">
         <!-- Grab Handle Pill -->
         <div style="width: 36px; height: 4px; background: var(--md-sys-color-outline); border-radius: 100px; margin-bottom: 8px;"></div>
-        
+
         <div style="width: 100%; display: flex; justify-content: space-between; align-items: center;">
           <span style="font-size: 14px; font-weight: 700; color: var(--md-sys-color-on-surface);">Saved Notes</span>
-          
+
           <div style="display: flex; align-items: center; gap: 8px;">
             <button id="exportMdBtn" style="background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); border: none; border-radius: 8px; padding: 4px 10px; font-size: 11px; font-weight: 600; cursor: pointer;">.MD</button>
             <button id="exportAnkiBtn" style="background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-primary); border: none; border-radius: 8px; padding: 4px 10px; font-size: 11px; font-weight: 600; cursor: pointer;">Anki</button>
-            
+
             <!-- Down Arrow Shutter Close Button -->
             <button id="closeSheetBtn" style="background: var(--md-sys-color-surface-container-high); border: none; color: var(--md-sys-color-primary); width: 28px; height: 28px; border-radius: 50%; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-weight: bold;">▼</button>
           </div>
@@ -553,75 +774,107 @@ function injectNotesPanel() {
   document.body.appendChild(panel);
 
   // Event Listeners
-  document.getElementById('closeSidePanelBtn').onclick = togglePanel;
-  document.getElementById('saveNoteBtn').onclick = handleAddNoteClick;
-  document.getElementById('openNotesSheetBtn').onclick = openBottomSheet;
-  document.getElementById('closeSheetBtn').onclick = closeBottomSheet;
-  document.getElementById('exportMdBtn').onclick = exportToMarkdown;
-  document.getElementById('exportAnkiBtn').onclick = exportToAnki;
+  document.getElementById("closeSidePanelBtn").onclick = togglePanel;
+  document.getElementById("saveNoteBtn").onclick = handleAddNoteClick;
+  document.getElementById("openNotesSheetBtn").onclick = openBottomSheet;
+  document.getElementById("closeSheetBtn").onclick = closeBottomSheet;
+  document.getElementById("exportMdBtn").onclick = exportToMarkdown;
+  document.getElementById("exportAnkiBtn").onclick = exportToAnki;
+
+  // Toggle Pause-on-type preference and persist it to chrome.storage.sync
+  updatePauseOnTypeButtonUI();
+  document.getElementById("pauseOnTypeToggleBtn").onclick = () => {
+    pauseOnTypeEnabled = !pauseOnTypeEnabled;
+    chrome.storage.sync.set({ pauseOnTypeEnabled: pauseOnTypeEnabled });
+    updatePauseOnTypeButtonUI();
+  };
+
+  // Manual re-sync button: unlocks the timestamp and snaps back to libe time
+  document.getElementById("refreshTimestampBtn").onclick = () => {
+    lockedTimestampSeconds = null;
+    updateTimestampTag();
+  };
+
+  // Lock timestamp (and opetionally pause) wherever the user clicks into either field
+  document
+    .getElementById("noteTitleInput")
+    .addEventListener("focus", handleEditorFocus);
+  document
+    .getElementById("noteBodyInput")
+    .addEventListener("focus", handleEditorFocus);
 }
 
 // 2. Bottom Sheet Slide Up / Slide Down Functions
 function openBottomSheet() {
-  const sheet = document.getElementById('notesBottomSheet');
+  const sheet = document.getElementById("notesBottomSheet");
   if (!sheet) return;
-  sheet.classList.remove('m3-sheet-down');
-  sheet.classList.add('m3-sheet-up');
+  sheet.classList.remove("m3-sheet-down");
+  sheet.classList.add("m3-sheet-up");
 }
 
 function closeBottomSheet() {
-  const sheet = document.getElementById('notesBottomSheet');
+  const sheet = document.getElementById("notesBottomSheet");
   if (!sheet) return;
-  sheet.classList.remove('m3-sheet-up');
-  sheet.classList.add('m3-sheet-down');
+  sheet.classList.remove("m3-sheet-up");
+  sheet.classList.add("m3-sheet-down");
 }
 
-// 3. Panel Visibility Toggle
+// 3. panel Visibility Toggle
 function togglePanel() {
-  const panel = document.getElementById('yt-side-notes-panel');
+  const panel = document.getElementById("yt-side-notes-panel");
   if (!panel) return;
 
-  const isHidden = panel.style.display === 'none' || panel.style.display === '';
+  const isHidden = panel.style.display === "none" || panel.style.display === "";
 
   if (isHidden) {
-    panel.style.display = 'flex';
-    panel.classList.remove('m3-panel-out');
-    panel.classList.add('m3-panel-in');
+    panel.style.display = "flex";
+    panel.classList.remove("m3-panel-out");
+    panel.classList.add("m3-panel-in");
 
-    const headerTitle = panel.querySelector('h3');
+    const headerTitle = panel.querySelector("h3");
     if (headerTitle) headerTitle.innerText = getFunHeaderTitle();
 
-    updateTimestampTag();
-    document.getElementById('noteTitleInput').focus();
+    startLiveTimestampSync();
   } else {
-    panel.classList.remove('m3-panel-in');
-    panel.classList.add('m3-panel-out');
+    panel.classList.remove("m3-panel-in");
+    panel.classList.add("m3-panel-out");
 
     closeBottomSheet();
 
+    stopLiveTimestampSync();
+    lockedTimestampSeconds = null;
+    didAutoPause = false;
+
     setTimeout(() => {
-      panel.style.display = 'none';
-      panel.classList.remove('m3-panel-out');
+      panel.style.display = "none";
+      panel.classList.remove("m3-panel-out");
     }, 240);
   }
 }
 
 function updateTimestampTag() {
-  const video = document.querySelector('video');
-  const tag = document.getElementById('currentTimestampTag');
-  if (video && tag) {
+  const video = document.querySelector("video");
+  const tag = document.getElementById("currentTimestampTag");
+  if (!video || !tag) return;
+
+  // Show locked timestamp while typing: otherwise show live playback time
+  if (lockedTimestampSeconds !== null) {
+    tag.innerText = `🔒 ${formatTime(lockedTimestampSeconds)}`;
+    tag.title = "Locked while typing (click ↻ to re-sync)";
+  } else {
     tag.innerText = formatTime(video.currentTime);
+    tag.title = "Live video timestamp";
   }
 }
 
 // 4. Handle Save Note
 function handleAddNoteClick() {
-  const btn = document.getElementById('saveNoteBtn');
-  
+  const btn = document.getElementById("saveNoteBtn");
+
   if (btn) {
-    btn.classList.remove('btn-pop-anim');
+    btn.classList.remove("btn-pop-anim");
     void btn.offsetWidth;
-    btn.classList.add('btn-pop-anim');
+    btn.classList.add("btn-pop-anim");
     createParticleScatter(btn);
   }
 
@@ -629,31 +882,51 @@ function handleAddNoteClick() {
 }
 
 function saveCurrentNote() {
-  const video = document.querySelector('video');
+  const video = document.querySelector("video");
   if (!video) return;
 
-  const titleInput = document.getElementById('noteTitleInput');
-  const bodyInput = document.getElementById('noteBodyInput');
+  const titleInput = document.getElementById("noteTitleInput");
+  const bodyInput = document.getElementById("noteBodyInput");
 
-  const title = titleInput.value.trim() || 'Untitled Note';
+  const title = titleInput.value.trim() || "Untitled Note";
   const body = bodyInput.value.trim();
 
   if (!body) return;
 
-  const currentTime = video.currentTime;
-  const timeFormatted = formatTime(currentTime);
-  const videoUrl = window.location.href.split('&')[0];
-  const timestampUrl = `${videoUrl}&t=${Math.floor(currentTime)}s`;
+  // Save the locked moment the user started typing, or live time as fallback
+  const currentSeconds =
+    lockedTimestampSeconds !== null
+      ? lockedTimestampSeconds
+      : Math.floor(video.currentTime);
+  const timeFormatted = formatTime(currentSeconds);
+  const videoUrl = window.location.href.split("&")[0];
+  const timestampUrl = `${videoUrl}&t=${currentSeconds}s`;
+
+  // Make sure currentVideoId is Synced before saving
+  currentVideoId = getCurrentVideoId();
 
   videoNotes.push({
     title: title,
     text: body,
     time: timeFormatted,
-    url: timestampUrl
+    seconds: currentSeconds, // Stored as a number for future seeking/sorting upgrades
+    url: timestampUrl,
   });
 
-  titleInput.value = '';
-  bodyInput.value = '';
+  saveNotesForCurrentVideo(); // Persist to chrome.storage.local
+
+  titleInput.value = "";
+  bodyInput.value = "";
+
+  // Unlock timestamp and resume playback only if the extension paused it
+  lockedTimestampSeconds = null;
+  if (didAutoPause) {
+    didAutoPause = false;
+    const playPromise = video.play();
+    if (playPromise && typeof playPromise.catch === "function") {
+      playPromise.catch(() => {});
+    }
+  }
 
   renderNotesList();
   updateTimestampTag();
@@ -661,17 +934,18 @@ function saveCurrentNote() {
 
 // 5. Render Notes inside Bottom Sheet (Accordion Expansion on Title Click)
 function renderNotesList() {
-  const container = document.getElementById('notesListContainer');
-  const countLabel = document.getElementById('notesCountLabel');
-  if (!container) return;
+  const container = document.getElementById("notesListContainer");
+  const countLabel = document.getElementById("notesCountLabel");
+
+  if (!container || !countLabel) return;
 
   countLabel.innerText = `All Notes (${videoNotes.length})`;
-  container.innerHTML = '';
+  container.innerHTML = "";
 
   videoNotes.forEach((note, index) => {
-    const card = document.createElement('div');
-    card.className = 'note-card';
-    
+    const card = document.createElement("div");
+    card.className = "note-card";
+
     // Fixed Card Container
     card.style.cssText = `
       background: var(--md-sys-color-surface-container);
@@ -691,20 +965,20 @@ function renderNotesList() {
         <span class="note-title-btn" data-index="${index}">
           ${note.title}
         </span>
-        
+
         <!-- Right Action Cluster (Fixed Anchors) -->
         <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex-shrink: 0;">
-          <!-- Timestamp Badge -->
-          <a href="${note.url}" target="_blank" style="font-size: 10px; background: var(--md-sys-color-primary-container); color: var(--md-sys-color-primary); text-decoration: none; padding: 1px 0; border-radius: 100px; font-weight: 700; text-align: center; width: 100%; display: block; box-sizing: border-box;">
-            ${note.time}
-          </a>
-          
+          <!-- Timestamp Badge (clicks seek in-page; middle-click still opens new tab) -->
+          <a href="${note.url}" target="_blank" class="note-timestamp-link" data-index="${index}" title="Jump to ${note.time}" style="font-size: 10px; background: var(--md-sys-color-primary-container); color: var(--md-sys-color-primary); text-decoration: none; padding: 1px 0; border-radius: 100px; font-weight: 700; text-align: center; width: 100%; display: block; box-sizing: border-box; cursor: pointer;">
+        ${note.time}
+        </a>
+
           <!-- Actions Row -->
           <div style="display: flex; align-items: center; gap: 4px;">
             <button data-index="${index}" class="editNoteBtn" style="background-color: #ABD2FA; color: #1B2CC1; border: none; border-radius: 100px; padding: 2px 7px; font-size: 10px; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; cursor: pointer; line-height: 1.1;">
               Edit
             </button>
-            
+
             <button data-index="${index}" class="deleteNoteBtn" style="background: rgba(242, 184, 181, 0.15); border: none; color: #f2b8b5; width: 16px; height: 16px; border-radius: 50%; font-size: 9px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-weight: bold; flex-shrink: 0;">
               ✕
             </button>
@@ -724,29 +998,39 @@ function renderNotesList() {
   });
 
   // Attach Title Click Accordion Toggle Events
-  document.querySelectorAll('.note-title-btn').forEach(btn => {
+  document.querySelectorAll(".note-title-btn").forEach((btn) => {
     btn.onclick = (e) => {
-      const card = e.currentTarget.closest('.note-card');
+      const card = e.currentTarget.closest(".note-card");
       if (card) {
-        card.classList.toggle('expanded');
+        card.classList.toggle("expanded");
       }
     };
   });
 
   // Attach Delete Events
-  document.querySelectorAll('.deleteNoteBtn').forEach(btn => {
+  document.querySelectorAll(".deleteNoteBtn").forEach((btn) => {
     btn.onclick = (e) => {
-      const idx = e.currentTarget.getAttribute('data-index');
+      const idx = parseInt(e.currentTarget.getAttribute("data-index"), 10);
       videoNotes.splice(idx, 1);
+      saveNotesForCurrentVideo(); // Persist removal to chrome.storage.local
       renderNotesList();
     };
   });
 
   // Attach Edit Events
-  document.querySelectorAll('.editNoteBtn').forEach(btn => {
+  document.querySelectorAll(".editNoteBtn").forEach((btn) => {
     btn.onclick = (e) => {
-      const idx = parseInt(e.currentTarget.getAttribute('data-index'), 10);
+      const idx = parseInt(e.currentTarget.getAttribute("data-index"), 10);
       openEditNoteModal(idx);
+    };
+  });
+
+  // Attach In-Page Timestamp Seek Events (prevents opening a new tab)
+  document.querySelectorAll(".note-timestamp-link").forEach((link) => {
+    link.onclick = (e) => {
+      e.preventDefault(); // Stop browser from following href / opening a new tab
+      const idx = parseInt(e.currentTarget.getAttribute("data-index"), 10);
+      seekToNoteTimeStamp(idx);
     };
   });
 }
@@ -754,32 +1038,32 @@ function renderNotesList() {
 // 6. Exporters
 function exportToMarkdown() {
   if (videoNotes.length === 0) return;
-  const videoTitle = document.title.replace('- YouTube', '').trim();
+  const videoTitle = document.title.replace("- YouTube", "").trim();
   let content = `# Video Notes: ${videoTitle}\n\n`;
-  
-  videoNotes.forEach(n => {
+
+  videoNotes.forEach((n) => {
     content += `### ${n.title} ([${n.time}](${n.url}))\n${n.text}\n\n`;
   });
 
-  downloadFile(content, `${videoTitle}_Notes.md`, 'text/markdown');
+  downloadFile(content, `${videoTitle}_Notes.md`, "text/markdown");
 }
 
 function exportToAnki() {
   if (videoNotes.length === 0) return;
-  const videoTitle = document.title.replace('- YouTube', '').trim();
+  const videoTitle = document.title.replace("- YouTube", "").trim();
   let content = `#separator:tab\n#html:false\n`;
-  
-  videoNotes.forEach(n => {
+
+  videoNotes.forEach((n) => {
     content += `${n.title} (${n.time})\t${n.text} - ${n.url}\n`;
   });
 
-  downloadFile(content, `${videoTitle}_Anki.txt`, 'text/plain');
+  downloadFile(content, `${videoTitle}_Anki.txt`, "text/plain");
 }
 
 function downloadFile(data, filename, type) {
   const blob = new Blob([data], { type });
   const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
+  const a = document.createElement("a");
   a.href = url;
   a.download = filename;
   document.body.appendChild(a);
@@ -788,18 +1072,36 @@ function downloadFile(data, filename, type) {
   URL.revokeObjectURL(url);
 }
 
-// Initialize on Load
+// =========================================================
+// INITIALIZE PANEL, LOAD SAVED NOTES & HANDLE SPA NAVIAGTION
+// =========================================================
+
 injectNotesPanel();
+loadNotesForCurrentVideo();
+
+// YouTube navigates between videos without reloading the page.
+// This event fires after every in-app navigation so notes stay per-video.
+document.addEventListener("yt-navigate-finish", () => {
+  lockedTimestampSeconds = null;
+  didAutoPause = false;
+  loadNotesForCurrentVideo();
+});
 
 // Global Hotkey Listener: Alt + N (Toggle Panel)
-document.addEventListener('keydown', (event) => {
-  if (event.altKey && (event.key === 'N' || event.key === 'n')) {
-    // Avoid toggling if typing in native input elements outside our extension
-    const tag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
-    if (tag === 'input' || tag === 'textarea') {
+document.addEventListener("keydown", (event) => {
+  if (event.altKey && (event.key === "N" || event.key === "n")) {
+    // Avoid toggling if typing in native input elements outside the extension
+    const tag = document.activeElement
+      ? document.activeElement.tagName.toLowerCase()
+      : "";
+    if (tag === "input" || tag === "textarea") {
       const activeId = document.activeElement.id;
       // Allow toggle unless actively typing in another input
-      if (activeId !== 'noteTitleInput' && activeId !== 'noteBodyInput' && tag !== 'body') {
+      if (
+        activeId !== "noteTitleInput" &&
+        activeId !== "noteBodyInput" &&
+        tag !== "body"
+      ) {
         return;
       }
     }
