@@ -1,226 +1,268 @@
-<!doctype html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <style>
-      @import url("https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&display=swap");
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ReadingFilterYT</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --surface: #141318;
+      --surface-container: #201f25;
+      --surface-container-high: #2b2930;
+      --on-surface: #e6e1e9;
+      --on-surface-variant: #cac4d0;
+      --primary: #f8bd67;
+      --on-primary: #422b00;
+      --primary-container: #5f3f00;
+      --outline: #49454f;
+    }
 
-      :root {
-        --md-sys-color-surface: #141318;
-        --md-sys-color-surface-container: #201f25;
-        --md-sys-color-surface-container-high: #2b2930;
-        --md-sys-color-on-surface: #e6e1e9;
-        --md-sys-color-on-surface-variant: #cac4d0;
-        --md-sys-color-primary: #f8bd67;
-        --md-sys-color-on-primary: #422b00;
-        --md-sys-color-primary-container: #5f3f00;
-        --md-sys-color-outline: #49454f;
-      }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
-      body {
-        width: 340px; /* Widened to comfortably fit full-width keybind badges */
-        padding: 18px;
-        font-family:
-          "Plus Jakarta Sans",
-          -apple-system,
-          sans-serif;
-        background-color: var(--md-sys-color-surface);
-        color: var(--md-sys-color-on-surface);
-        margin: 0;
-        box-sizing: border-box;
-        user-select: none;
-      }
+    body {
+      width: 310px;
+      background-color: var(--surface);
+      color: var(--on-surface);
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      padding: 16px;
+    }
 
-      /* M3 Expressive Header Banner */
-      .app-title {
-        font-size: 15px;
-        font-weight: 700;
-        color: var(--md-sys-color-on-surface);
-        margin-bottom: 14px;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
 
-      /* Inline Shortcuts Container */
-      .shortcuts-container {
-        background-color: var(--md-sys-color-surface-container);
-        border: 1px solid var(--md-sys-color-surface-container-high);
-        border-radius: 16px;
-        padding: 12px 14px;
-        margin-bottom: 16px;
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-      }
+    .title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
 
-      .shortcut-row {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        font-size: 12px;
-        color: var(--md-sys-color-on-surface-variant);
-        font-weight: 500;
-      }
+    .shortcuts {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
 
-      .key-badge {
-        background: var(--md-sys-color-primary-container);
-        color: var(--md-sys-color-primary);
-        font-weight: 700;
-        font-size: 11px;
-        padding: 4px 10px;
-        border-radius: 100px;
-        letter-spacing: 0.3px;
-        white-space: nowrap; /* Prevents button text from breaking onto two lines */
-      }
+    .shortcut-pill {
+      flex: 1;
+      background: var(--surface-container);
+      border: 1px solid var(--surface-container-high);
+      border-radius: 100px;
+      padding: 5px 8px;
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--on-surface-variant);
+      text-align: center;
+      white-space: nowrap;
+    }
 
-      /* M3 Pill Toggle Button */
-      .toggle-btn {
-        width: 100%;
-        padding: 12px;
-        border: none;
-        border-radius: 100px;
-        font-family: "Plus Jakarta Sans", sans-serif;
-        font-weight: 700;
-        font-size: 13px;
-        cursor: pointer;
-        transition: all 0.25s cubic-bezier(0.2, 0, 0, 1);
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
-        margin-bottom: 16px;
-      }
+    .shortcut-pill strong {
+      color: var(--primary);
+    }
 
-      .btn-on {
-        background-color: var(--md-sys-color-primary);
-        color: var(--md-sys-color-on-primary);
-      }
+    .card {
+      background: var(--surface-container);
+      border: 1px solid var(--surface-container-high);
+      border-radius: 20px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
 
-      .btn-off {
-        background-color: var(--md-sys-color-surface-container-high);
-        color: var(--md-sys-color-on-surface-variant);
-      }
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--on-surface-variant);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 8px;
+      display: block;
+    }
 
-      .toggle-btn:active {
-        transform: scale(0.97);
-      }
+    /* M3 Preset Chips */
+    .preset-row {
+      display: flex;
+      gap: 6px;
+    }
 
-      /* Controls Group */
-      .control-card {
-        background-color: var(--md-sys-color-surface-container);
-        border: 1px solid var(--md-sys-color-surface-container-high);
-        border-radius: 16px;
-        padding: 14px;
-        margin-bottom: 16px;
-        display: flex;
-        flex-direction: column;
-        gap: 14px;
-      }
+    .preset-chip {
+      flex: 1;
+      background: var(--surface-container-high);
+      color: var(--on-surface-variant);
+      border: 1px solid transparent;
+      border-radius: 100px;
+      padding: 7px 6px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.1s;
+    }
 
-      .label-row {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        font-size: 12px;
-        font-weight: 600;
-        color: var(--md-sys-color-on-surface);
-        margin-bottom: 6px;
-      }
+    .preset-chip:hover {
+      border-color: var(--outline);
+    }
 
-      .val-badge {
-        color: var(--md-sys-color-primary);
-        font-weight: 700;
-        font-size: 12px;
-      }
+    .preset-chip:active {
+      transform: scale(0.96);
+    }
 
-      /* M3 Expressive Thick Track Sliders */
-      input[type="range"] {
-        -webkit-appearance: none;
-        appearance: none;
-        width: 100%;
-        height: 12px;
-        background: var(--md-sys-color-surface-container-high);
-        border-radius: 100px;
-        outline: none;
-        margin: 0;
-        cursor: pointer;
-      }
+    .preset-chip.active {
+      background: var(--primary-container);
+      color: var(--primary);
+      border-color: var(--primary);
+    }
 
-      input[type="range"]::-webkit-slider-thumb {
-        -webkit-appearance: none;
-        appearance: none;
-        width: 22px;
-        height: 22px;
-        border-radius: 50%;
-        background: var(--md-sys-color-primary);
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
-        cursor: pointer;
-        transition:
-          transform 0.15s ease,
-          background-color 0.15s ease;
-      }
+    /* Sliders */
+    .slider-group {
+      margin-bottom: 12px;
+    }
 
-      input[type="range"]::-webkit-slider-thumb:hover {
-        transform: scale(1.15);
-        filter: brightness(1.1);
-      }
+    .slider-group:last-child {
+      margin-bottom: 0;
+    }
 
-      input[type="range"]::-webkit-slider-thumb:active {
-        transform: scale(0.95);
-      }
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 12px;
+      font-weight: 600;
+    }
 
-      footer {
-        border-top: 1px solid var(--md-sys-color-surface-container-high);
-        padding-top: 12px;
-        text-align: center;
-        font-size: 11px;
-        color: var(--md-sys-color-on-surface-variant);
-        letter-spacing: 0.2px;
-      }
-    </style>
-  </head>
-  <body>
-    <!-- App Header -->
-    <div class="app-title">
-      <span>✨</span>
-      <span>ReadingFilterYT</span>
+    .slider-value {
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 12px;
+    }
+
+    input[type='range'] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 10px;
+      border-radius: 100px;
+      background: var(--surface-container-high);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type='range']::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--primary);
+      border: 2px solid var(--surface);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+      transition: transform 0.15s ease;
+    }
+
+    input[type='range']::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+
+    /* Main Toggle Button */
+    #toggleFilterBtn {
+      width: 100%;
+      border: none;
+      border-radius: 100px;
+      padding: 12px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s, transform 0.1s;
+    }
+
+    #toggleFilterBtn.on {
+      background: var(--primary);
+      color: var(--on-primary);
+    }
+
+    #toggleFilterBtn.off {
+      background: var(--surface-container-high);
+      color: var(--on-surface);
+    }
+
+    #toggleFilterBtn:active {
+      transform: scale(0.98);
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <span class="title">ReadingFilterYT</span>
+  </div>
+
+  <!-- Inline Shortcut Reference -->
+  <div class="shortcuts">
+    <div class="shortcut-pill">Filter: <strong>Alt+Shift+Y</strong></div>
+    <div class="shortcut-pill">Notes: <strong>Alt+N</strong></div>
+  </div>
+
+  <!-- One-Click Filter Presets -->
+  <div class="card">
+    <span class="section-label">Presets</span>
+    <div class="preset-row">
+      <button type="button" class="preset-chip" data-preset="study">Study Warm</button>
+      <button type="button" class="preset-chip" data-preset="night">Night Dim</button>
+      <button type="button" class="preset-chip" data-preset="paper">Paper Sepia</button>
+    </div>
+  </div>
+
+  <!-- Filter Sliders -->
+  <div class="card">
+    <div class="slider-group">
+      <div class="slider-header">
+        <span>Yellow Warmth</span>
+        <span class="slider-value" id="warmthVal">40%</span>
+      </div>
+      <input type="range" id="warmthSlider" min="10" max="100" value="40" />
     </div>
 
-    <!-- Inline Shortcuts List Card -->
-    <div class="shortcuts-container">
-      <div class="shortcut-row">
-        <span>Toggle Reading Filter</span>
-        <span class="key-badge">Alt + Shift + Y</span>
+    <div class="slider-group">
+      <div class="slider-header">
+        <span>Brightness</span>
+        <span class="slider-value" id="brightnessVal">90%</span>
       </div>
-      <div class="shortcut-row">
-        <span>Open Notes Panel</span>
-        <span class="key-badge">Alt + N</span>
-      </div>
+      <input type="range" id="brightnessSlider" min="30" max="100" value="90" />
     </div>
 
-    <!-- Filter Toggle Button -->
-    <button id="toggleBtn" class="toggle-btn btn-off">Filter: OFF</button>
-
-    <!-- M3 Expressive Thick Sliders Card -->
-    <div class="control-card">
-      <div>
-        <div class="label-row">
-          <span>Yellow Warmth</span>
-          <span id="warmthVal" class="val-badge">40%</span>
-        </div>
-        <input type="range" id="warmthSlider" min="10" max="100" value="40" />
+    <div class="slider-group">
+      <div class="slider-header">
+        <span>Contrast</span>
+        <span class="slider-value" id="contrastVal">95%</span>
       </div>
-
-      <div>
-        <div class="label-row">
-          <span>Brightness</span>
-          <span id="brightVal" class="val-badge">90%</span>
-        </div>
-        <input type="range" id="brightSlider" min="30" max="100" value="90" />
-      </div>
+      <input type="range" id="contrastSlider" min="50" max="130" value="95" />
     </div>
 
-    <!-- Preserved Footer -->
-    <footer>Thank you for using ReadingFilterYT</footer>
+    <div class="slider-group">
+      <div class="slider-header">
+        <span>Saturation</span>
+        <span class="slider-value" id="saturationVal">90%</span>
+      </div>
+      <input type="range" id="saturationSlider" min="0" max="150" value="90" />
+    </div>
+  </div>
 
-    <script src="popup.js"></script>
-  </body>
+  <!-- Master Toggle -->
+  <button type="button" id="toggleFilterBtn" class="off">Filter: OFF</button>
+
+  <script src="popup.js"></script>
+</body>
 </html>
