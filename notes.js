@@ -6,6 +6,38 @@ let videoNotes = [];
 // Tracks which YT video ID is currently loaded in memory
 let currentVideoId = null;
 
+// ---------------------------------------------
+// SEARCH, SORT & BULK MANAGEMENT HELPERS
+// ---------------------------------------------
+
+// Tracks the active search filter inside the Saved Notes bottom sheet
+let notesSearchQuery = "";
+
+// Returns a numeric second value for any note (handles older saved notes too)
+function getNoteSeconds(note) {
+  if (!note) return 0;
+  return typeof note.seconds === "number" && Number.isFinite(note.seconds)
+    ? note.seconds
+    : parseTimeToSeconds(note.time);
+}
+
+// Sorts videoNotes in ascending video timeline order
+function sortNotesChronologically() {
+  videoNotes.sort((a, b) => getNoteSeconds(a) - getNoteSeconds(b));
+}
+
+// Shared MD generator used by both ".MD" download and "Copt All"
+function buildMarkdownContent() {
+  const videoTitle = document.title.replace("- YouTube", "").trim();
+  let content = `# Video Notes: ${videoTitle}\n\n`;
+
+  videoNotes.forEach((n) => {
+    content += `### ${n.title || "Untitled Note"} ([${n.time}](${n.url}))\n${n.text || ""}\n\n`;
+  });
+
+  return { videoTitle, content };
+}
+
 // ------------------------------------------
 // LIVE TIMESTAMP SYNC & PAUSE-ON-TYPE STATE
 // ------------------------------------------
@@ -207,6 +239,8 @@ function loadNotesForCurrentVideo() {
 
     const saved = result[storageKey];
     videoNotes = Array.isArray(saved) ? saved : [];
+
+    sortNotesChronologically();
 
     renderNotesList();
     updateTimestampTag();
@@ -752,17 +786,35 @@ function injectNotesPanel() {
         <!-- Grab Handle Pill -->
         <div style="width: 36px; height: 4px; background: var(--md-sys-color-outline); border-radius: 100px; margin-bottom: 8px;"></div>
 
-        <div style="width: 100%; display: flex; justify-content: space-between; align-items: center;">
-          <span style="font-size: 14px; font-weight: 700; color: var(--md-sys-color-on-surface);">Saved Notes</span>
+        <div style="width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 6px;">
+          <span style="font-size: 14px; font-weight: 700; color: var(--md-sys-color-on-surface); white-space: nowrap;">Saved Notes</span>
 
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <button id="exportMdBtn" style="background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); border: none; border-radius: 8px; padding: 4px 10px; font-size: 11px; font-weight: 600; cursor: pointer;">.MD</button>
-            <button id="exportAnkiBtn" style="background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-primary); border: none; border-radius: 8px; padding: 4px 10px; font-size: 11px; font-weight: 600; cursor: pointer;">Anki</button>
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <button id="copyAllNotesBtn" type="button" title="Copy all notes as Markdown" style="background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); border: none; border-radius: 8px; padding: 4px 8px; font-size: 11px; font-weight: 600; cursor: pointer;">Copy</button>
+            <button id="exportMdBtn" type="button" title="Download as Markdown" style="background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-on-secondary-container); border: none; border-radius: 8px; padding: 4px 8px; font-size: 11px; font-weight: 600; cursor: pointer;">.MD</button>
+            <button id="exportAnkiBtn" type="button" title="Download for Anki" style="background: var(--md-sys-color-secondary-container); color: var(--md-sys-color-primary); border: none; border-radius: 8px; padding: 4px 8px; font-size: 11px; font-weight: 600; cursor: pointer;">Anki</button>
+            <button id="clearAllNotesBtn" type="button" title="Delete all notes for this video" style="background: rgba(242, 184, 181, 0.15); color: #f2b8b5; border: none; border-radius: 8px; padding: 4px 8px; font-size: 11px; font-weight: 600; cursor: pointer;">Clear</button>
 
             <!-- Down Arrow Shutter Close Button -->
-            <button id="closeSheetBtn" style="background: var(--md-sys-color-surface-container-high); border: none; color: var(--md-sys-color-primary); width: 28px; height: 28px; border-radius: 50%; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-weight: bold;">▼</button>
+            <button id="closeSheetBtn" type="button" style="background: var(--md-sys-color-surface-container-high); border: none; color: var(--md-sys-color-primary); width: 28px; height: 28px; border-radius: 50%; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-weight: bold; flex-shrink: 0;">▼</button>
           </div>
         </div>
+      </div>
+
+      <!-- Slim Search Bar -->
+      <div style="position: relative; margin-bottom: 10px;">
+        <input
+          type="text"
+          id="notesSearchInput"
+          placeholder="Search notes or timestamp..."
+          style="width: 100%; background: var(--md-sys-color-surface-container); border: 1px solid var(--md-sys-color-outline); border-radius: 100px; padding: 7px 32px 7px 12px; color: var(--md-sys-color-on-surface); font-family: 'Plus Jakarta Sans', sans-serif; font-size: 12px; box-sizing: border-box; outline: none;"
+        />
+        <button
+          id="clearSearchBtn"
+          type="button"
+          title="Clear search"
+          style="display: none; position: absolute; right: 8px; top: 50%; transform: translateY(-50%); background: transparent; border: none; color: var(--md-sys-color-on-surface-variant); font-size: 12px; cursor: pointer; padding: 2px 4px; line-height: 1;"
+        >✕</button>
       </div>
 
       <!-- Scrollable List inside Bottom Sheet -->
@@ -780,6 +832,29 @@ function injectNotesPanel() {
   document.getElementById("closeSheetBtn").onclick = closeBottomSheet;
   document.getElementById("exportMdBtn").onclick = exportToMarkdown;
   document.getElementById("exportAnkiBtn").onclick = exportToAnki;
+
+  // Bulk action listeners
+  document.getElementById("copyAllNotesBtn").onclick = copyAllNotesToClipboard;
+  document.getElementById("clearAllNotesBtn").onclick =
+    clearAllNotesForCurrentVideo;
+
+  // Search input live filter listener
+  const searchInput = document.getElementById("notesSearchInput");
+  const clearSearchBtn = document.getElementById("clearSearchBtn");
+
+  searchInput.addEventListener("input", () => {
+    notesSearchQuery = searchInput.value;
+    clearSearchBtn.style.display = notesSearchQuery ? "block" : "none";
+    renderNotesList();
+  });
+
+  clearSearchBtn.onclick = () => {
+    searchInput.value = "";
+    notesSearchQuery = "";
+    clearSearchBtn.style.display = "none";
+    renderNotesList();
+    searchInput.focus();
+  };
 
   // Toggle Pause-on-type preference and persist it to chrome.storage.sync
   updatePauseOnTypeButtonUI();
@@ -912,6 +987,7 @@ function saveCurrentNote() {
     seconds: currentSeconds, // Stored as a number for future seeking/sorting upgrades
     url: timestampUrl,
   });
+  sortNotesChronologically();
 
   saveNotesForCurrentVideo(); // Persist to chrome.storage.local
 
@@ -932,21 +1008,49 @@ function saveCurrentNote() {
   updateTimestampTag();
 }
 
-// 5. Render Notes inside Bottom Sheet (Accordion Expansion on Title Click)
+// 5. Render Notes inside Bottom Sheet (Filtered, Sorted & Safe)
 function renderNotesList() {
   const container = document.getElementById("notesListContainer");
   const countLabel = document.getElementById("notesCountLabel");
-
   if (!container || !countLabel) return;
 
   countLabel.innerText = `All Notes (${videoNotes.length})`;
   container.innerHTML = "";
 
-  videoNotes.forEach((note, index) => {
+  const normalizedQuery = notesSearchQuery.trim().toLowerCase();
+
+  // Keep each note paired with its real index in videoNotes before filtering
+  const filteredEntries = videoNotes
+    .map((note, originalIndex) => ({ note, originalIndex }))
+    .filter(({ note }) => {
+      if (!normalizedQuery) return true;
+      const haystack =
+        `${note.title || ""} ${note.text || ""} ${note.time || ""}`.toLowerCase();
+      return haystack.includes(normalizedQuery);
+    });
+
+  // Empty state when no notes exist or no notes match the search
+  if (filteredEntries.length === 0) {
+    const emptyMsg = document.createElement("div");
+    emptyMsg.style.cssText = `
+      text-align: center;
+      color: var(--md-sys-color-on-surface-variant);
+      font-size: 12px;
+      padding: 24px 12px;
+      opacity: 0.85;
+    `;
+    emptyMsg.innerText =
+      videoNotes.length === 0
+        ? "No notes saved for this video yet."
+        : `No notes match "${notesSearchQuery.trim()}".`;
+    container.appendChild(emptyMsg);
+    return;
+  }
+
+  filteredEntries.forEach(({ note, originalIndex }) => {
     const card = document.createElement("div");
     card.className = "note-card";
 
-    // Fixed Card Container
     card.style.cssText = `
       background: var(--md-sys-color-surface-container);
       border: 1px solid var(--md-sys-color-surface-container-high);
@@ -962,24 +1066,24 @@ function renderNotesList() {
       <!-- Static Header Row: Title & Action Stack -->
       <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
         <!-- Clickable Title Trigger -->
-        <span class="note-title-btn" data-index="${index}">
-          ${note.title}
+        <span class="note-title-btn" data-index="${originalIndex}">
+          ${note.title || "Untitled Note"}
         </span>
 
         <!-- Right Action Cluster (Fixed Anchors) -->
         <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex-shrink: 0;">
           <!-- Timestamp Badge (clicks seek in-page; middle-click still opens new tab) -->
-          <a href="${note.url}" target="_blank" class="note-timestamp-link" data-index="${index}" title="Jump to ${note.time}" style="font-size: 10px; background: var(--md-sys-color-primary-container); color: var(--md-sys-color-primary); text-decoration: none; padding: 1px 0; border-radius: 100px; font-weight: 700; text-align: center; width: 100%; display: block; box-sizing: border-box; cursor: pointer;">
-        ${note.time}
-        </a>
+          <a href="${note.url}" target="_blank" class="note-timestamp-link" data-index="${originalIndex}" title="Jump to ${note.time}" style="font-size: 10px; background: var(--md-sys-color-primary-container); color: var(--md-sys-color-primary); text-decoration: none; padding: 1px 0; border-radius: 100px; font-weight: 700; text-align: center; width: 100%; display: block; box-sizing: border-box; cursor: pointer;">
+            ${note.time}
+          </a>
 
           <!-- Actions Row -->
           <div style="display: flex; align-items: center; gap: 4px;">
-            <button data-index="${index}" class="editNoteBtn" style="background-color: #ABD2FA; color: #1B2CC1; border: none; border-radius: 100px; padding: 2px 7px; font-size: 10px; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; cursor: pointer; line-height: 1.1;">
+            <button data-index="${originalIndex}" class="editNoteBtn" style="background-color: #ABD2FA; color: #1B2CC1; border: none; border-radius: 100px; padding: 2px 7px; font-size: 10px; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 700; cursor: pointer; line-height: 1.1;">
               Edit
             </button>
 
-            <button data-index="${index}" class="deleteNoteBtn" style="background: rgba(242, 184, 181, 0.15); border: none; color: #f2b8b5; width: 16px; height: 16px; border-radius: 50%; font-size: 9px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-weight: bold; flex-shrink: 0;">
+            <button data-index="${originalIndex}" class="deleteNoteBtn" style="background: rgba(242, 184, 181, 0.15); border: none; color: #f2b8b5; width: 16px; height: 16px; border-radius: 50%; font-size: 9px; cursor: pointer; display: flex; align-items: center; justify-content: center; font-weight: bold; flex-shrink: 0;">
               ✕
             </button>
           </div>
@@ -989,7 +1093,7 @@ function renderNotesList() {
       <!-- Accordion Expanding Container for Note Body -->
       <div class="note-card-accordion">
         <div>
-          <p style="margin: 0; font-size: 11px; color: var(--md-sys-color-on-surface-variant); font-weight: 400; line-height: 1.4; white-space: pre-wrap; word-break: break-word; border-top: 1px dashed var(--md-sys-color-surface-container-high); padding-top: 6px; margin-top: 4px;">${note.text.trim()}</p>
+          <p style="margin: 0; font-size: 11px; color: var(--md-sys-color-on-surface-variant); font-weight: 400; line-height: 1.4; white-space: pre-wrap; word-break: break-word; border-top: 1px dashed var(--md-sys-color-surface-container-high); padding-top: 6px; margin-top: 4px;">${(note.text || "").trim()}</p>
         </div>
       </div>
     `;
@@ -997,8 +1101,8 @@ function renderNotesList() {
     container.appendChild(card);
   });
 
-  // Attach Title Click Accordion Toggle Events
-  document.querySelectorAll(".note-title-btn").forEach((btn) => {
+  // attach Title Click Accordion Toggle Events
+  container.querySelectorAll(".note-title-btn").forEach((btn) => {
     btn.onclick = (e) => {
       const card = e.currentTarget.closest(".note-card");
       if (card) {
@@ -1008,44 +1112,84 @@ function renderNotesList() {
   });
 
   // Attach Delete Events
-  document.querySelectorAll(".deleteNoteBtn").forEach((btn) => {
+  container.querySelectorAll(".deleteNoteBtn").forEach((btn) => {
     btn.onclick = (e) => {
       const idx = parseInt(e.currentTarget.getAttribute("data-index"), 10);
       videoNotes.splice(idx, 1);
-      saveNotesForCurrentVideo(); // Persist removal to chrome.storage.local
+      saveNotesForCurrentVideo();
       renderNotesList();
     };
   });
 
   // Attach Edit Events
-  document.querySelectorAll(".editNoteBtn").forEach((btn) => {
+  container.querySelectorAll(".editNoteBtn").forEach((btn) => {
     btn.onclick = (e) => {
       const idx = parseInt(e.currentTarget.getAttribute("data-index"), 10);
       openEditNoteModal(idx);
     };
   });
 
-  // Attach In-Page Timestamp Seek Events (prevents opening a new tab)
-  document.querySelectorAll(".note-timestamp-link").forEach((link) => {
+  // Attach In-Page timestamp seek events
+  container.querySelectorAll(".note-timestamp-link").forEach((link) => {
     link.onclick = (e) => {
-      e.preventDefault(); // Stop browser from following href / opening a new tab
+      e.preventDefault();
       const idx = parseInt(e.currentTarget.getAttribute("data-index"), 10);
       seekToNoteTimeStamp(idx);
     };
   });
 }
 
-// 6. Exporters
+// 6. Exporters & Bulk Actions
 function exportToMarkdown() {
   if (videoNotes.length === 0) return;
-  const videoTitle = document.title.replace("- YouTube", "").trim();
-  let content = `# Video Notes: ${videoTitle}\n\n`;
-
-  videoNotes.forEach((n) => {
-    content += `### ${n.title} ([${n.time}](${n.url}))\n${n.text}\n\n`;
-  });
-
+  const { videoTitle, content } = buildMarkdownContent();
   downloadFile(content, `${videoTitle}_Notes.md`, "text/markdown");
+}
+
+function copyAllNotesToClipboard() {
+  if (videoNotes.length === 0) return;
+
+  const { content } = buildMarkdownContent();
+  const copyBtn = document.getElementById("copyAllNotesBtn");
+
+  navigator.clipboard
+    .writeText(content)
+    .then(() => {
+      if (!copyBtn) return;
+      const originalText = copyBtn.innerText;
+      copyBtn.innerText = "Copied!";
+      setTimeout(() => {
+        copyBtn.innerText = "Copy";
+      }, 1500);
+    })
+    .catch(() => {
+      if (!copyBtn) return;
+      copyBtn.innerText = "Failed";
+      setTimeout(() => {
+        copyBtn.innerText = "Copy";
+      }, 1500);
+    });
+}
+
+function clearAllNotesForCurrentVideo() {
+  if (videoNotes.length === 0) return;
+
+  const confirmed = window.confirm(
+    `Delete all ${videoNotes.length} note(s) for this video? This cannot be undone.`,
+  );
+  if (!confirmed) return;
+
+  videoNotes = [];
+  saveNotesForCurrentVideo(); // Remove the storage key cleanly;
+
+  // Reset search bar after clearing
+  notesSearchQuery = "";
+  const searchInput = document.getElementById("notesSearchInput");
+  const clearSearchBtn = document.getElementById("clearSearchBtn");
+  if (searchInput) searchInput.value = "";
+  if (clearSearchBtn) clearSearchBtn.style.display = "none";
+
+  renderNotesList();
 }
 
 function exportToAnki() {
@@ -1084,6 +1228,13 @@ loadNotesForCurrentVideo();
 document.addEventListener("yt-navigate-finish", () => {
   lockedTimestampSeconds = null;
   didAutoPause = false;
+  notesSearchQuery = "";
+
+  const searchInput = document.getElementById("notesSearchInput");
+  const clearSearchBtn = document.getElementById("clearSearchBtn");
+  if (searchInput) searchInput.value = "";
+  if (clearSearchBtn) clearSearchBtn.style.display = "none";
+
   loadNotesForCurrentVideo();
 });
 

@@ -48,6 +48,9 @@ and its editing functionality.
 - **Slide-Up Shutter Sheet:** Saved notes stay tucked behind an **All Notes (X)** bottom trigger button and glide up over the editor with a grab-handle bar and dismiss button (`▼`).
 - **Accordion Note Cards:** Each saved card displays the Title, Timestamp badge, **Edit** button, and circular soft-red **Delete** button (`✕`). Clicking a note title smoothly expands or collapses the body using CSS Grid transitions (`grid-template-rows`).
 - **M3 Square Edit Modal:** Clicking **Edit** opens a centered `320px × 320px` modal (`border-radius: 28px`) over a blurred scrim backdrop with pre-filled borderless inputs, emphasized scale/fade motion (`400ms` enter / `200ms` exit), and a bottom-right **Save** button. Dismisses on **Save**, backdrop click, or `Escape`.
+- **Chronological Auto-Sorting:** Saved notes are automatically ordered by video timestamp (`00:00` → end), even if you jump backwards and add an earlier note.
+- **Live Search Filter:** Quickly filter saved notes by title, body text, or timestamp right inside the bottom sheet, with a one-click clear button (`✕`).
+- **Bulk Actions:** Includes a **Copy** button to copy all notes as formatted Markdown to your clipboard and a **Clear** button (with confirmation) to wipe all notes for the current video.
 
 ### Extension Popup Menu
 
