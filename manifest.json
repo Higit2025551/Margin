@@ -20,6 +20,7 @@
         {
             "matches": ["https://www.youtube.com/*"],
             "js": [
+                "themes.js",
                 "content.js",
                 "notes.js"
             ]

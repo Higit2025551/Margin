@@ -57,6 +57,7 @@ and its editing functionality.
 - **Material 3 Dark Theme:** Styled with dark tonal surface tokens (`#141318`, `#201f25`, `#2b2930`), warm amber accents (`#f8bd67`), and `Plus Jakarta Sans` typography.
 - **Inline Shortcut Reference:** Displays both global hotkeys clearly in single-line badges at the top of the popup.
 - **Expressive Thick Sliders:** Uses thick-track pill sliders and a pill-shaped `Filter: ON/OFF` toggle button.
+- **MonkeyType Inspired Themes ("Look & Feel"):** Switch instantly between **Default (M3 Dark)** and 12 MonkeyType-inspired themes (**Red Dragon**, **Dracula**, **Red Samurai**, **Phantom**, **Shadow**, **Matrix**, **Cyberspace**, **Paper**, **Cheesecake**, **Taro**, **Retro**, and **Passion Fruit**) via a spring-animated dropdown with live colour-swatch previews. Selected themes sync across the popup, notes sidebar, and edit modal via `chrome.storage.sync`.
 
 ### Export Options
 
@@ -84,6 +85,7 @@ READINGFILTERYT/
 ├── popup.js          # Popup state logic and chrome.storage.sync handlers
 ├── content.js        # Video filter engine, smart page check, and M3 snackbar toast
 ├── notes.js          # Notes sidebar, bottom sheet, accordion cards, edit modal, exporters
+├── themes.js         # MonkeyType theme palettes and CSS variable applier
 ├── icon16.png        # 16×16 extension icon
 ├── icon48.png        # 48×48 extension icon
 ├── icon128.png       # 128×128 extension icon

@@ -30,24 +30,174 @@
     }
 
     body {
-      width: 310px;
+      width: 320px;
       background-color: var(--surface);
       color: var(--on-surface);
       font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
       padding: 16px;
+      transition: background-color 0.28s ease, color 0.28s ease;
     }
 
     .header {
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
       margin-bottom: 12px;
+      position: relative;
     }
 
     .title {
       font-size: 16px;
       font-weight: 700;
       letter-spacing: 0.2px;
+    }
+
+    /* M3 "Look & Feel" Pill Button with Bounce Physics */
+    .look-feel-wrapper {
+      position: relative;
+    }
+
+    #lookFeelBtn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface-container-high);
+      color: var(--primary);
+      border: 1px solid var(--outline);
+      border-radius: 100px;
+      padding: 6px 12px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1),
+        background-color 0.22s ease,
+        border-color 0.22s ease,
+        box-shadow 0.22s ease;
+    }
+
+    #lookFeelBtn:hover {
+      border-color: var(--primary);
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
+      transform: translateY(-1px);
+    }
+
+    #lookFeelBtn:active {
+      transform: scale(0.92);
+    }
+
+    /* Bounce keyframe triggered via JS on click */
+    @keyframes m3SpringBounce {
+      0% { transform: scale(1); }
+      30% { transform: scale(0.91); }
+      65% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+
+    .m3-bounce {
+      animation: m3SpringBounce 0.36s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* Chevron rotation when dropdown is open */
+    #lookFeelChevron {
+      display: inline-block;
+      font-size: 9px;
+      transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    #lookFeelBtn[aria-expanded='true'] #lookFeelChevron {
+      transform: rotate(180deg);
+    }
+
+    /* M3 Theme Dropdown Menu */
+    #themeDropdown {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      width: 220px;
+      max-height: 260px;
+      overflow-y: auto;
+      background: var(--surface-container);
+      border: 1px solid var(--outline);
+      border-radius: 18px;
+      padding: 6px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      z-index: 1000;
+      transform-origin: top right;
+      opacity: 0;
+      transform: scale(0.88) translateY(-6px);
+      pointer-events: none;
+      transition: opacity 0.2s ease,
+        transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    #themeDropdown.open {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+      pointer-events: auto;
+    }
+
+    /* Subtle custom scrollbar inside dropdown */
+    #themeDropdown::-webkit-scrollbar {
+      width: 5px;
+    }
+    #themeDropdown::-webkit-scrollbar-thumb {
+      background: var(--outline);
+      border-radius: 100px;
+    }
+
+    .theme-option {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: transparent;
+      color: var(--on-surface);
+      border: 1px solid transparent;
+      border-radius: 12px;
+      padding: 7px 10px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 0.16s ease, transform 0.16s ease,
+        border-color 0.16s ease;
+    }
+
+    .theme-option:hover {
+      background: var(--surface-container-high);
+      transform: translateX(2px);
+    }
+
+    .theme-option:active {
+      transform: scale(0.97);
+    }
+
+    .theme-option.active {
+      background: var(--surface-container-high);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    /* Mini MonkeyType 3-dot swatch preview */
+    .swatch-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 3px 5px;
+      border-radius: 100px;
+      border: 1px solid rgba(128, 128, 128, 0.25);
+      flex-shrink: 0;
+    }
+
+    .swatch-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
     }
 
     .shortcuts {
@@ -67,6 +217,7 @@
       color: var(--on-surface-variant);
       text-align: center;
       white-space: nowrap;
+      transition: background-color 0.25s ease, border-color 0.25s ease;
     }
 
     .shortcut-pill strong {
@@ -79,6 +230,7 @@
       border-radius: 20px;
       padding: 14px;
       margin-bottom: 12px;
+      transition: background-color 0.25s ease, border-color 0.25s ease;
     }
 
     .section-label {
@@ -108,7 +260,8 @@
       font-size: 11px;
       font-weight: 700;
       cursor: pointer;
-      transition: background 0.2s, color 0.2s, border-color 0.2s, transform 0.1s;
+      transition: background 0.2s, color 0.2s, border-color 0.2s,
+        transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
     .preset-chip:hover {
@@ -116,7 +269,7 @@
     }
 
     .preset-chip:active {
-      transform: scale(0.96);
+      transform: scale(0.94);
     }
 
     .preset-chip.active {
@@ -169,11 +322,11 @@
       background: var(--primary);
       border: 2px solid var(--surface);
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
-      transition: transform 0.15s ease;
+      transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
     input[type='range']::-webkit-slider-thumb:hover {
-      transform: scale(1.12);
+      transform: scale(1.15);
     }
 
     /* Main Toggle Button */
@@ -186,7 +339,8 @@
       font-size: 13px;
       font-weight: 700;
       cursor: pointer;
-      transition: background 0.2s, color 0.2s, transform 0.1s;
+      transition: background 0.2s, color 0.2s,
+        transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
     #toggleFilterBtn.on {
@@ -200,13 +354,31 @@
     }
 
     #toggleFilterBtn:active {
-      transform: scale(0.98);
+      transform: scale(0.96);
     }
   </style>
 </head>
 <body>
   <div class="header">
     <span class="title">ReadingFilterYT</span>
+
+    <!-- Prominent "Look & Feel" Theme Button + Dropdown -->
+    <div class="look-feel-wrapper">
+      <button
+        type="button"
+        id="lookFeelBtn"
+        aria-haspopup="menu"
+        aria-expanded="false"
+        title="Choose a MonkeyType color theme"
+      >
+        <span>🎨 Look &amp; Feel</span>
+        <span id="lookFeelChevron">▼</span>
+      </button>
+
+      <div id="themeDropdown" role="menu" aria-label="Color Themes">
+        <!-- Populated dynamically by popup.js from themes.js -->
+      </div>
+    </div>
   </div>
 
   <!-- Inline Shortcut Reference -->
@@ -263,6 +435,8 @@
   <!-- Master Toggle -->
   <button type="button" id="toggleFilterBtn" class="off">Filter: OFF</button>
 
+  <!-- Load themes.js BEFORE popup.js -->
+  <script src="themes.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

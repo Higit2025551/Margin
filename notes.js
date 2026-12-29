@@ -1260,3 +1260,26 @@ document.addEventListener("keydown", (event) => {
     togglePanel();
   }
 });
+
+// ------------------------------------------------
+// SYNC THEME LIVE TO NOTES SIDEBAR & EDIT MODAL
+// ------------------------------------------------
+
+function syncSidebarTheme(themeKey) {
+  if (typeof applyRfytThemeVars !== "function") return;
+  const panel = document.getElementById("yt-side-notes-panel");
+  if (panel) applyRfytThemeVars(themeKey, panel);
+  applyRfytThemeVars(themeKey, document.documentElement);
+}
+
+if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.sync) {
+  chrome.storage.sync.get(["selectedTheme"], (result) => {
+    syncSidebarTheme(result.selectedTheme || "default");
+  });
+
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName === "sync" && changes.selectedTheme) {
+      syncSidebarTheme(changes.selectedTheme.newValue || "default");
+    }
+  });
+}

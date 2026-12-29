@@ -1,8 +1,8 @@
-// ========================================================
-// READINGFILTERYT - POPUP CONTROLLER (PRESETS & SLIDERS)
-// ========================================================
+// ==============================================================
+// RADINGFILTERYT - POPUP CONTROLLER (PRESETS, SLIDERS & THEMES)
+// ==============================================================
 
-// One-click preset definitions
+// One click preset definitions
 const PRESETS = {
   study: { warmth: 40, brightness: 90, contrast: 95, saturation: 90 },
   night: { warmth: 65, brightness: 60, contrast: 92, saturation: 80 },
@@ -11,6 +11,7 @@ const PRESETS = {
 
 const DEFAULTS = {
   filterEnabled: false,
+  selectedTheme: "default",
   ...PRESETS.study,
 };
 
@@ -28,10 +29,100 @@ const saturationVal = document.getElementById("saturationVal");
 
 const presetChips = document.querySelectorAll(".preset-chip");
 
-// Tracks current toggle state inside the popup
-let filterEnabled = DEFAULTS.filterEnabled;
+// Look & Feel dropdown elements
+const lookFeelBtn = document.getElementById("lookFeelBtn");
+const themeDropdown = document.getElementById("themeDropdown");
 
-// Update the toggle btn text and M3 popup
+// Active popup state
+let filterEnabled = DEFAULTS.filterEnabled;
+let selectedTheme = DEFAULTS.selectedTheme;
+
+// ---------------------------
+// LOOK & FEEL THEME DROPDOWN
+// ---------------------------
+
+function triggerBounce(el) {
+  el.classList.remove("m3-bounce");
+  void el.offsetWidth;  // Force reflow so repeated clicks re-trigger animation
+  el.classList.add("m3-bounce");
+}
+
+// Triggers the M3 spring bounce animation every time the button is clicked 
+function setDropdownOpen(isOpen) {
+  themeDropdown.classList.toggle("open", isOpen);
+  lookFeelBtn.setAttribute("aria-expanded", String(isOpen));
+}
+
+// Builds the dropdown list dynamically from RFYT_THEMES is themes.js
+function renderThemeDropdown() {
+  themeDropdown.innerHTML = "";
+
+  Object.entries(RFYT_THEMES).forEach(([key, theme]) => {
+    const option = document.createElement("button");
+    option.type = "button";
+    option.className = "theme-option";
+    option.setAttribute("role", "menuitem");
+    option.setAttribute("data-theme", key);
+
+    if (key === selectedTheme) {
+      option.classList.add("active");
+    }
+
+    option.innerHTML = `
+    <span>${theme.name}</span>
+      <span class="swatch-group" style="background: ${theme.bg};">
+        <span class="swatch-dot" style="background: ${theme.main};"></span>
+        <span class="swatch-dot" style="background: ${theme.sub};"></span>
+        <span class="swatch-dot" style="background: ${theme.text};"></span>
+      </span>
+    `;
+
+    option.addEventListener("click", () => {
+      selectedTheme = key;
+      applyRfytThemeVars(key);
+      updateActiveThemeOption();
+      chrome.storage.sync.set({ selectedTheme: key });
+      triggerBounce(lookFeelBtn);
+      setDropdownOpen(false);
+    });
+
+    themeDropdown.appendChild(option);
+  });
+}
+
+function updateActiveThemeOption() {
+  themeDropdown.querySelectorAll(".theme-option").forEach((btn) => {
+    const isCurrent = btn.getAttribute("data-theme") === selectedTheme;
+    btn.classList.toggle("active", isCurrent);
+  });
+}
+
+// Toggle dropdown on "Look & Feel" btn click
+lookFeelBtn.addEventListener("click", (e) => {
+  e.stopPropagation();
+  triggerBounce(lookFeelBtn);
+  const willOpen = !themeDropdown.classList.contains("open");
+  setDropdownOpen(willOpen);
+});
+
+// Close dropdown when clicking outside
+document.addEventListener("click", (e) => {
+  if (!themeDropdown.contains(e.target) && e.target !== lookFeelBtn) {
+    setDropdownOpen(false);
+  }
+});
+
+// Close dropdown on Esc key
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    setDropdownOpen(false);
+  }
+});
+
+// ----------------------------------
+// FILTER TOGGLE, PERSETS & SLIDERS
+// ----------------------------------
+
 function updateToggleUI() {
   if (filterEnabled) {
     toggleBtn.innerText = "Filter: ON";
@@ -44,7 +135,6 @@ function updateToggleUI() {
   }
 }
 
-// Updates all 4 slider positions and percentage labels
 function updateSliderUI(settings) {
   warmthSlider.value = settings.warmth;
   brightnessSlider.value = settings.brightness;
@@ -59,7 +149,6 @@ function updateSliderUI(settings) {
   highlightMatchingPreset(settings);
 }
 
-// Highlights a preset chip only if all 4 sliders match that preset exactly
 function highlightMatchingPreset(settings) {
   presetChips.forEach((chip) => {
     const presetKey = chip.getAttribute("data-preset");
@@ -75,7 +164,6 @@ function highlightMatchingPreset(settings) {
   });
 }
 
-// Reads current slider values as numbers
 function getCurrentSliderValues() {
   return {
     warmth: Number(warmthSlider.value),
@@ -85,14 +173,19 @@ function getCurrentSliderValues() {
   };
 }
 
-// 1. Load saved settings when the popup opens
+// 1. Load saved settings and theme popup opens 
 chrome.storage.sync.get(Object.keys(DEFAULTS), (result) => {
-  filterEnabled =
+  filterEnabled = 
     typeof result.filterEnabled === "boolean"
       ? result.filterEnabled
       : DEFAULTS.filterEnabled;
 
-  const settings = {
+    selectedTheme = 
+    typeof result.selectedTheme === "string" && RFYT_THEMES[result.selectedTheme]
+      ? result.selectedTheme
+      : DEFAULTS.selectedTheme;
+
+    const settings = {
     warmth: typeof result.warmth === "number" ? result.warmth : DEFAULTS.warmth,
     brightness:
       typeof result.brightness === "number"
@@ -106,6 +199,8 @@ chrome.storage.sync.get(Object.keys(DEFAULTS), (result) => {
         : DEFAULTS.saturation,
   };
 
+  applyRfytThemeVars(selectedTheme);
+  renderThemeDropdown();
   updateToggleUI();
   updateSliderUI(settings);
 });
@@ -117,7 +212,7 @@ toggleBtn.addEventListener("click", () => {
   chrome.storage.sync.set({ filterEnabled });
 });
 
-// 3. Preset chip click handlers (applies values & turns filter ON automatically)
+// 3. Preset chip click handlers
 presetChips.forEach((chip) => {
   chip.addEventListener("click", () => {
     const presetKey = chip.getAttribute("data-preset");
@@ -135,7 +230,7 @@ presetChips.forEach((chip) => {
   });
 });
 
-// 4. Individual slider input handlers (live preview + instant sync)
+// 4. Individual slider input handlers
 [warmthSlider, brightnessSlider, contrastSlider, saturationSlider].forEach(
   (slider) => {
     slider.addEventListener("input", () => {
@@ -143,5 +238,5 @@ presetChips.forEach((chip) => {
       updateSliderUI(values);
       chrome.storage.sync.set(values);
     });
-  },
+  }
 );
