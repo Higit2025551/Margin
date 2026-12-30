@@ -39,7 +39,7 @@ Margin softens harsh YouTube videos with a customizable reading-light filter and
 
 | Popup & Filter Controls | Notes Sidebar ||
 | :---: | :---: | :---: |
-| ![Popup](docs/popup.png) | ![Sidebar](docs/sidebar.png) |
+| ![Popup](docs/popup.png) | ![Sidebar](docs/sideBar.png) |
 
 ## Demo Clips
 
