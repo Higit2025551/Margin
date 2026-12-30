@@ -58,4 +58,4 @@ Margin softens harsh YouTube videos with a customizable reading-light filter and
 
 1. **Download the repository**
    ```bash
-   git clone [https://github.com/Swas-esc/ReadingFilterYT.git](https://github.com/Swas-esc/ReadingFilterYT.git)
+   git clone [https://github.com/Swas-esc/Margin.git](https://github.com/Swas-esc/Margin.git)
