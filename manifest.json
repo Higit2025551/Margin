@@ -1,29 +1,32 @@
 {
-    "manifest_version": 3,
-    "name": "ReadingFilterYT",
-    "version": "1.0",
-    "description": "Applies a customizable warm reading light filter directly to YouTube videos.",
-    "permissions": ["storage"],
-    "icons": {
-        "16": "icon16.png",
-        "48": "icon48.png",
-        "128": "icon128.png"
-    },
-    "action": {
-        "default_popup": "popup.html",
-        "default_icon": {
-            "16": "icon16.png",
-            "48": "icon48.png"
-        }
-    },
-    "content_scripts": [
-        {
-            "matches": ["https://www.youtube.com/*"],
-            "js": [
-                "themes.js",
-                "content.js",
-                "notes.js"
-            ]
-        }
-    ]
+  "manifest_version": 3,
+  "name": "Margin",
+  "version": "1.0",
+  "description": "Warm reading light filter and interactive timestamp notes for YouTube.",
+  "permissions": ["storage"],
+  "icons": {
+    "16": "Margin16.png",
+    "32": "Margin32.png",
+    "48": "Margin48.png",
+    "128": "Margin128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "Margin16.png",
+      "32": "Margin32.png",
+      "48": "Margin48.png",
+      "128": "Margin128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.youtube.com/*"],
+      "js": [
+        "themes.js",
+        "content.js",
+        "notes.js"
+      ]
+    }
+  ]
 }
