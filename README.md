@@ -1,126 +1,61 @@
-# ReadingFilterYT
-
-A Chrome extension (Manifest V3) for YouTube that combines a customizable warm reading light filter with a Material 3 (M3) timestamped study notes sidebar.
-
----
-
-## Demo
-
-### 1. Warm Reading Light Filter
-
-Demonstration of the customizable warm reading light
-filter, including its adjustable warmth and opacity controls.
-
-![yellowFilter](https://github.com/user-attachments/assets/543334e6-ba60-4f64-8947-8f0799562c8c)
-
-### 2. Timestamped Notes Panel
-
-Demonstration of the timestamped study notes sidebar
-and its editing functionality.
-
-![notesPanel](https://github.com/user-attachments/assets/ee1f8681-1962-466d-bacb-fe3680c41798)
+<div align="center">
+  <img src="Margin128.png" alt="Margin icon" width="84" />
+  <h1>Margin</h1>
+  <p><strong>Warm light and quiet timestamp notes for YouTube.</strong></p>
+  <p>
+    <a href="#features">Features</a> &middot;
+    <a href="#installation">Installation</a> &middot;
+    <a href="#shortcuts">Shortcuts</a> &middot;
+    <a href="#how-it-works">How it works</a> &middot;
+    <a href="#privacy">Privacy</a> &middot;
+    <a href="#roadmap">Roadmap</a>
+  </p>
+</div>
 
 ---
+
+Margin softens harsh YouTube videos with a customizable reading-light filter and tucks a distraction-free notes panel right beside the player. Everything runs locally in Chrome with no accounts or backend servers.
+
+<!-- Drop a banner or side-by-side preview GIF/PNG here once captured -->
+<!--
+<p align="center">
+  <img src="docs/preview.png" alt="Margin popup and YouTube notes sidebar" width="100%" />
+</p>
+-->
 
 ## Features
 
-### Warm Reading Light Filter
+- **Warm reading filter:** Adjust **Yellow Warmth** (`10%–100%`), **Brightness** (`30%–100%`), **Contrast** (`50%–130%`), and **Saturation** (`0%–150%`) directly on YouTube `<video>` elements.
+- **Filter presets:** Switch in one click between **Study Warm**, **Night Dim**, and **Paper Sepia** from the popup; active chips highlight automatically when sliders match.
+- **Timestamp notes sidebar:** Press `Alt + N` on any video to open a collapsible notes panel with accordion cards, in-place editing, and instant timestamp seeking.
+- **Live sync & Pause on Type:** Timestamps follow playback in real time, lock the moment you start typing, and can auto-pause the video (toggleable) while you write.
+- **Organized & searchable:** Notes save per video, sort chronologically by timestamp, and filter live by title, body text, or timestamp.
+- **Export & bulk tools:** Copy all notes as Markdown, download `.md` or tab-separated **Anki** (`.txt`) decks, or clear a video's notes with confirmation.
+- **Look & Feel themes:** Choose between **Default (M3 Dark)** and 12 MonkeyType-inspired palettes (*Red Dragon, Dracula, Red Samurai, Phantom, Shadow, Matrix, Cyberspace, Paper, Cheesecake, Taro, Retro,* and *Passion Fruit*). Themes sync across the popup, sidebar, and edit modal.
 
-- **Customizable Filter Controls:** Adjust **Yellow Warmth** (`10%–100%`, default `40%`) and **Brightness** (`30%–100%`, default `90%`) directly on YouTube `<video>` elements via CSS filters (`sepia`, `hue-rotate(-15deg)`, `contrast(0.95)`, and `brightness`).
-- **Real-Time Storage Sync:** Settings are persisted and synced across Chrome sessions using `chrome.storage.sync`, updating active video tabs immediately when sliders or the toggle change.
-- **Smart Video Detection:** The filter hotkey and toast notification only trigger on `/watch` and `/shorts` pages when a `<video>` element is active, keeping the homepage and search feed quiet.
-- **M3 Snackbar Toast:** Displays a pill-shaped (`28px` border radius) toast notification at the top of the screen with Material 3 slide-in/slide-out animations when toggling the filter.
-- **Customizable Filter Controls:** Adjust **Yellow Warmth** (`10%–100%`, default `40%`), **Brightness** (`30%–100%`, default `90%`), **Contrast** (`50%–130%`, default `95%`), and **Saturation** (`0%–150%`, default `90%`) directly on YouTube `<video>` elements via CSS filters (`sepia`, `hue-rotate(-15deg)`, `brightness`, `contrast`, and `saturate`).
-- **One-Click Filter Presets:** Switch instantly between **Study Warm**, **Night Dim**, and **Paper Sepia** presets from the popup menu; active chips highlight automatically when slider values match.
+## Showcase
 
-### Material 3 Notes Sidebar
+<!-- Replace these comments with real screenshots or GIFs stored in a /docs folder -->
 
-- **Time-of-Day Dynamic Header:** Updates automatically based on local time (`Morning Scribbles`, `Midday Brain Dump`, `Evening Checkpoints`, or `Midnight Quest Log`).
-- **Focused Study Editor:** Keeps a bold, larger Title input above an expanded Details `<textarea>` with a fixed layout so adding more notes never shrinks your writing space.
-- **Automatic Timestamp Linking:** Captures the current playback position (`MM:SS`) and generates direct `&t=Xs` jump links for each saved note.
-- **Particle Scatter Feedback:** Triggers a 20-particle burst animation from the **Add Note** button when saving a note.
-- **Per-Video Persistence:** Notes are automatically saved per YouTube video ID (`watch`, `shorts`, and `live`) using `chrome.storage.local` and update seamlessly across YouTube's in-app navigation (`yt-navigate-finish`).
-- **In-Page Timestamp Seeking:** Clicking a saved note's timestamp badge jumps directly to that second in the active player without opening a new tab (middle-click/right-click still opens the full `&t=Xs` link).
-- **Live Timestamp Sync & Pause on Type:** The badge updates live every 500ms while the panel is open, locks (`🔒`) the moment you focus an input field, offers a manual re-sync button (`↻`), and includes a persistent **Pause on type** toggle (`chrome.storage.sync`) that pauses playback while typing and resumes on save.
+| Popup & Filter Controls | Notes Sidebar ||
+| :---: | :---: | :---: |
+| ![Popup](docs/popup.png) | ![Sidebar](docs/sidebar.png) |
 
-### Saved Notes Bottom Sheet & Edit Modal
+## Demo Clips
 
-- **Slide-Up Shutter Sheet:** Saved notes stay tucked behind an **All Notes (X)** bottom trigger button and glide up over the editor with a grab-handle bar and dismiss button (`▼`).
-- **Accordion Note Cards:** Each saved card displays the Title, Timestamp badge, **Edit** button, and circular soft-red **Delete** button (`✕`). Clicking a note title smoothly expands or collapses the body using CSS Grid transitions (`grid-template-rows`).
-- **M3 Square Edit Modal:** Clicking **Edit** opens a centered `320px × 320px` modal (`border-radius: 28px`) over a blurred scrim backdrop with pre-filled borderless inputs, emphasized scale/fade motion (`400ms` enter / `200ms` exit), and a bottom-right **Save** button. Dismisses on **Save**, backdrop click, or `Escape`.
-- **Chronological Auto-Sorting:** Saved notes are automatically ordered by video timestamp (`00:00` → end), even if you jump backwards and add an earlier note.
-- **Live Search Filter:** Quickly filter saved notes by title, body text, or timestamp right inside the bottom sheet, with a one-click clear button (`✕`).
-- **Bulk Actions:** Includes a **Copy** button to copy all notes as formatted Markdown to your clipboard and a **Clear** button (with confirmation) to wipe all notes for the current video.
+| Warm Filter & Themes | Timestamp Notes |
+| :---: | :---: |
+| ![Filter Demo](docs/yellowFilter.gif) | ![Notes Demo](docs/notesPanel.gif) |
+## Shortcuts
 
-### Extension Popup Menu
+| Action | Shortcut | Scope |
+| :--- | :--- | :--- |
+| Toggle warm reading filter | `Alt + Shift + Y` | YouTube `/watch` & `/shorts` |
+| Open / close notes sidebar | `Alt + N` | YouTube |
+| Close edit modal or theme menu | `Esc` | Active overlay |
 
-- **Material 3 Dark Theme:** Styled with dark tonal surface tokens (`#141318`, `#201f25`, `#2b2930`), warm amber accents (`#f8bd67`), and `Plus Jakarta Sans` typography.
-- **Inline Shortcut Reference:** Displays both global hotkeys clearly in single-line badges at the top of the popup.
-- **Expressive Thick Sliders:** Uses thick-track pill sliders and a pill-shaped `Filter: ON/OFF` toggle button.
-- **MonkeyType Inspired Themes ("Look & Feel"):** Switch instantly between **Default (M3 Dark)** and 12 MonkeyType-inspired themes (**Red Dragon**, **Dracula**, **Red Samurai**, **Phantom**, **Shadow**, **Matrix**, **Cyberspace**, **Paper**, **Cheesecake**, **Taro**, **Retro**, and **Passion Fruit**) via a spring-animated dropdown with live colour-swatch previews. Selected themes sync across the popup, notes sidebar, and edit modal via `chrome.storage.sync`.
+## Installation
 
-### Export Options
-
-- **Markdown (`.md`):** Exports all saved notes for the current video with formatted headings, clickable timestamp links, and note bodies.
-- **Anki (`.txt`):** Exports notes as tab-separated values (`#separator:tab`, `#html:false`) ready for Anki flashcard imports.
-
----
-
-## Keyboard Shortcuts
-
-| Action                   | Shortcut          | Notes                                       |
-| :----------------------- | :---------------- | :------------------------------------------ |
-| Toggle Reading Filter    | `Alt + Shift + Y` | Works on `/watch` and `/shorts` pages only  |
-| Open / Close Notes Panel | `Alt + N`         | Toggles the floating sidebar on YouTube     |
-| Close Edit Modal         | `Escape`          | Also closes when clicking outside the modal |
-
----
-
-## Project Structure
-
-```text
-READINGFILTERYT/
-├── manifest.json     # Extension config (Manifest V3), permissions, content script rules
-├── popup.html        # M3 toolbar popup UI and styling
-├── popup.js          # Popup state logic and chrome.storage.sync handlers
-├── content.js        # Video filter engine, smart page check, and M3 snackbar toast
-├── notes.js          # Notes sidebar, bottom sheet, accordion cards, edit modal, exporters
-├── themes.js         # MonkeyType theme palettes and CSS variable applier
-├── icon16.png        # 16×16 extension icon
-├── icon48.png        # 48×48 extension icon
-├── icon128.png       # 128×128 extension icon
-├── .gitignore        # Ignored local/OS files
-└── README.md         # Project documentation
-```
-
----
-
-## Tech Stack
-
-- **Chrome Extensions Manifest V3**
-- **Vanilla JavaScript (ES6+)**
-- **HTML5 & CSS3** (Custom properties, CSS Grid accordion transitions, Keyframe animations)
-- **Chrome Storage API** (`chrome.storage.sync` & `chrome.storage.local`)
-- **Typography:** Plus Jakarta Sans (Google Fonts)
-
----
-
-## Installation (Local / Unpacked)
-
-1. Clone this repository (or download and extract the ZIP):
+1. **Download the repository**
    ```bash
-   git clone https://github.com/Swas-esc/ReadingFilterYT.git
-   ```
-2. Open Google Chrome and navigate to:
-   ```text
-   chrome://extensions/
-   ```
-3. Enable **Developer mode** using the toggle in the top-right corner.
-4. Click **Load unpacked** and select the `ReadingFilterYT` folder.
-5. Open any YouTube video (`https://www.youtube.com/watch?...`) and click the **ReadingFilterYT** toolbar icon or use the keyboard shortcuts above.
-
----
-
-## License
-
-This project is licensed under the [MIT LICENSE](LICENSE).
+   git clone [https://github.com/Swas-esc/ReadingFilterYT.git](https://github.com/Swas-esc/ReadingFilterYT.git)
